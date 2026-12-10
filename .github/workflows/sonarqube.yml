@@ -32,49 +32,28 @@ jobs:
       - name: Dar permisos a Maven Wrapper
         run: chmod +x mvnw
 
-      # Ejecuta las pruebas y genera el informe JaCoCo
       - name: Build, tests and JaCoCo coverage
         run: ./mvnw clean verify
 
-      # Comprueba que se haya generado el XML
       - name: Verificar informe JaCoCo
         run: |
-          if [ ! -f target/site/jacoco/jacoco.xml ]; then
-            echo "::error::No se encontró el informe JaCoCo"
+          if [ ! -s target/site/jacoco/jacoco.xml ]; then
+            echo "::error::No se encontró un informe JaCoCo válido"
             exit 1
           fi
 
-      - name: Cache SonarQube packages
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-        with:
-          path: ~/.sonar/cache
-          key: ${{ runner.os }}-sonar
-          restore-keys: ${{ runner.os }}-sonar
+          echo "Informe JaCoCo generado correctamente."
+          grep -o '<counter type="LINE"[^>]*/>' target/site/jacoco/jacoco.xml
 
-      # Autenticación Secretless
-      - uses: SonarSource/sonarqube-auth-action@v1.2
+      - name: Autenticación Secretless SonarCloud
+        uses: SonarSource/sonarqube-auth-action@v1.2
         id: auth
         with:
           project-key: beleguerrero_SEGURIDAD-Y-CALIDAD-EFT_S9_grupo_9
 
-      - name: Diagnosticar cobertura JaCoCo
-        run: |
-          echo "Archivos de cobertura:"
-          find target/site/jacoco -maxdepth 1 -type f -print
-
-          echo "Resumen del informe XML:"
-          grep -o '<counter type="LINE"[^>]*/>' target/site/jacoco/jacoco.xml
-
-          echo "Fecha del informe:"
-          stat target/site/jacoco/jacoco.xml
-
-
-      # Análisis SonarQube
       - name: SonarQube Scan
-        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
-        with:
-          args: >
-            -Dsonar.organization=${{ steps.auth.outputs.organization }}
-            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
-            -Dsonar.java.binaries=target/classes
+        run: |
+          ./mvnw sonar:sonar \
+            -Dsonar.organization=${{ steps.auth.outputs.organization }} \
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }} \
             -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
