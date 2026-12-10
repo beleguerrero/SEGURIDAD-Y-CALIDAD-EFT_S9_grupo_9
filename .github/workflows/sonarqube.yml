@@ -1,0 +1,68 @@
+
+name: SonarQube
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  build:
+    name: Build and analyze
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Configurar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Dar permisos a Maven Wrapper
+        run: chmod +x mvnw
+
+      # Ejecuta las pruebas y genera el informe JaCoCo
+      - name: Build, tests and JaCoCo coverage
+        run: ./mvnw clean verify
+
+      # Comprueba que se haya generado el XML
+      - name: Verificar informe JaCoCo
+        run: |
+          if [ ! -f target/site/jacoco/jacoco.xml ]; then
+            echo "::error::No se encontró el informe JaCoCo"
+            exit 1
+          fi
+
+      - name: Cache SonarQube packages
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      # Autenticación Secretless
+      - uses: SonarSource/sonarqube-auth-action@v1.2
+        id: auth
+        with:
+          project-key: beleguerrero_SEGURIDAD-Y-CALIDAD-EFT_S9_grupo_9
+
+      # Análisis SonarQube
+      - name: SonarQube Scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
+        with:
+          args: >
+            -Dsonar.organization=${{ steps.auth.outputs.organization }}
+            -Dsonar.projectKey=${{ steps.auth.outputs.project-key }}
+            -Dsonar.java.binaries=target/classes
+            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
