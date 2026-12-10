@@ -57,6 +57,18 @@ jobs:
         with:
           project-key: beleguerrero_SEGURIDAD-Y-CALIDAD-EFT_S9_grupo_9
 
+      - name: Diagnosticar cobertura JaCoCo
+        run: |
+          echo "Archivos de cobertura:"
+          find target/site/jacoco -maxdepth 1 -type f -print
+
+          echo "Resumen del informe XML:"
+          grep -o '<counter type="LINE"[^>]*/>' target/site/jacoco/jacoco.xml
+
+          echo "Fecha del informe:"
+          stat target/site/jacoco/jacoco.xml
+
+
       # Análisis SonarQube
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
