@@ -53,7 +53,7 @@ jobs:
 
       - name: SonarQube Scan
         run: |
-          ./mvnw sonar:sonar \
+          ./mvnw org.sonarsource.scanner.maven:sonar-maven-plugin:5.9.0.7382:sonar \
             -Dsonar.organization=${{ steps.auth.outputs.organization }} \
             -Dsonar.projectKey=${{ steps.auth.outputs.project-key }} \
             -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
