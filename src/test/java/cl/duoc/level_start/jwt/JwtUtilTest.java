@@ -1,8 +1,6 @@
 package cl.duoc.level_start.jwt;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -12,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class JwtUtilTest {
-    
     private JwtUtil jwtUtil;
 
     private final Long userId = 1L;
@@ -40,6 +37,27 @@ class JwtUtilTest {
     }
 
     @Test
+    void testExtractUsername() {
+        String token = jwtUtil.generateToken(userId, username, role);
+
+        assertEquals(username, jwtUtil.extractUsername(token));
+    }
+
+    @Test
+    void testExtractUserId() {
+        String token = jwtUtil.generateToken(userId, username, role);
+
+        assertEquals(userId, jwtUtil.extractUserId(token));
+    }
+
+    @Test
+    void testExtractRole() {
+        String token = jwtUtil.generateToken(userId, username, role);
+
+        assertEquals(role, jwtUtil.extractRole(token));
+    }
+
+    @Test
     void testIsValid_TokenValido() {
         String token = jwtUtil.generateToken(userId, username, role);
 
@@ -51,5 +69,19 @@ class JwtUtilTest {
         String token = jwtUtil.generateToken(userId, username, role);
 
         assertFalse(jwtUtil.isValid(token, "otroUsuario"));
+    }
+
+    @Test
+    void testIsValid_TokenInvalido() {
+        assertFalse(jwtUtil.isValid("token-invalido", username));
+    }
+
+    @Test
+    void testIsValid_TokenExpirado() {
+        ReflectionTestUtils.setField(jwtUtil, "expiration", -1000L);
+
+        String token = jwtUtil.generateToken(userId, username, role);
+
+        assertFalse(jwtUtil.isValid(token, username));
     }
 }
