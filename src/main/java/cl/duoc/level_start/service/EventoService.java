@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 
@@ -83,17 +85,41 @@ public class EventoService {
 
     private String guardarArchivo(MultipartFile archivo, Long eventoId) {
         try {
-            Path directorio = Paths.get("uploads", "eventos", eventoId.toString());
+            Path directorioBase = Paths.get("uploads", "eventos").toAbsolutePath().normalize();
+            Path directorio = directorioBase.resolve(eventoId.toString()).normalize();
+
+            if (!directorio.startsWith(directorioBase)) {
+                throw new SecurityException("Ruta de almacenamiento no válida.");
+            }
+
+            String extension = StringUtils.getFilenameExtension(archivo.getOriginalFilename());
+            if (extension == null) {
+                throw new IllegalArgumentException("El archivo no tiene una extensión válida.");
+            }
+            extension = extension.toLowerCase(Locale.ROOT);
+
+            Set<String> extensionesPermitidas = Set.of(
+                "jpg", "jpeg", "png", "gif", "webp",
+                "mp4", "webm", "mov"
+            );
+
+            if (!extensionesPermitidas.contains(extension)) {
+                throw new IllegalArgumentException("Formato de archivo no permitido.");
+            }
 
             Files.createDirectories(directorio);
 
-            String extension = StringUtils.getFilenameExtension(archivo.getOriginalFilename());
-
             String nombreArchivo = UUID.randomUUID() + "." + extension;
-            Path rutaArchivo = directorio.resolve(nombreArchivo);
+            Path rutaArchivo = directorio.resolve(nombreArchivo).normalize();
+
+            if (!rutaArchivo.startsWith(directorio)) {
+                throw new SecurityException("Ruta de archivo no válida.");
+            }
+
             archivo.transferTo(rutaArchivo);
-            // return rutaArchivo.toString();
-            return rutaArchivo.toString().replace("\\", "/");
+
+            return Paths.get("uploads", "eventos", eventoId.toString(), nombreArchivo).toString().replace("\\", "/");
+
         } catch (IOException e) {
             throw new RuntimeException("Error al guardar el archivo", e);
         }

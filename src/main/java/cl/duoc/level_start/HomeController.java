@@ -79,7 +79,6 @@ public class HomeController {
             System.out.println("doUsuario Usuario registrado correctamente");
             return "redirect:/login?registroExitoso";
         } catch (IllegalArgumentException e) {
-            e.printStackTrace();
             model.addAttribute("error", e.getMessage());
             return "registro";
         }

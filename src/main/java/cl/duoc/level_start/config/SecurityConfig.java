@@ -34,7 +34,6 @@ public class SecurityConfig {
     public SecurityFilterChain apFilterChain(HttpSecurity http, JwtFilter jwtFilter) throws Exception {
         http
         .securityMatcher("/api/**")
-        .csrf(csrf -> csrf.disable())
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll().anyRequest().authenticated())
         .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
