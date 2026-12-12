@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.io.IOException;
@@ -18,6 +19,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
@@ -96,6 +98,63 @@ class JwtFilterTest {
         verify(filterChain).doFilter(request, response);
     }
 
+    @Test
+    void testCookieNombreDistintoJwt_NoAutentica() throws ServletException, IOException {
+        request.setCookies(new Cookie("otra", "token"));
 
+        jwtFilter.doFilterInternal(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(filterChain).doFilter(request, response);
+        verifyNoInteractions(jwtUtil, customUserDetailsService);
+    }
+
+    @Test
+    void testUsernameNulo_NoAutentica() throws ServletException, IOException {
+        request.addHeader("Authorization", "Bearer token");
+
+        when(jwtUtil.extractUsername("token")).thenReturn(null);
+
+        jwtFilter.doFilterInternal(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(filterChain).doFilter(request, response);
+        verifyNoInteractions(customUserDetailsService);
+    }
+
+    @Test
+    void testUsuarioYaAutenticado_NoVuelveAAutenticar() throws ServletException, IOException {
+        request.addHeader("Authorization", "Bearer token");
+
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken("usuario", null)
+        );
+
+        when(jwtUtil.extractUsername("token")).thenReturn("usuario");
+
+        jwtFilter.doFilterInternal(request, response, filterChain);
+
+        verifyNoInteractions(customUserDetailsService);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void testTokenNoValido_NoAutentica() throws ServletException, IOException {
+        request.addHeader("Authorization", "Bearer token");
+
+        UserDetails userDetails = User.withUsername("usuario")
+            .password("password")
+            .roles("USER")
+            .build();
+
+        when(jwtUtil.extractUsername("token")).thenReturn("usuario");
+        when(customUserDetailsService.loadUserByUsername("usuario")).thenReturn(userDetails);
+        when(jwtUtil.isValid("token", "usuario")).thenReturn(false);
+
+        jwtFilter.doFilterInternal(request, response, filterChain);
+
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
+        verify(filterChain).doFilter(request, response);
+    }
     
 }

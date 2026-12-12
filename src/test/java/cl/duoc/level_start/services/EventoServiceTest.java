@@ -1,6 +1,7 @@
 package cl.duoc.level_start.services;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -13,11 +14,17 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,6 +46,8 @@ import cl.duoc.level_start.repository.EventoRepository;
 import cl.duoc.level_start.repository.UsuarioRepository;
 import cl.duoc.level_start.service.EventoService;
 
+import java.nio.file.*;
+
 
 @ExtendWith(MockitoExtension.class)
 class EventoServiceTest {
@@ -55,9 +64,23 @@ class EventoServiceTest {
     @InjectMocks 
     private EventoService eventoService;
     
+    private static final Long EVENTO_ID_PRUEBA = 999999L;
+
+    private final Path directorioPruebas = Paths.get("uploads", "eventos", EVENTO_ID_PRUEBA.toString());
 
     @Value("${app.uploads-dir:uploads}")
     private String uploadsDir;
+
+    @AfterEach
+    void limpiarArchivosDePrueba() throws IOException {
+        if (Files.exists(directorioPruebas)) {
+            try (Stream<Path> archivos = Files.walk(directorioPruebas)) {
+                for (Path archivo : archivos.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(archivo);
+                }
+            }
+        }
+    }
 
 
     @Test
@@ -126,7 +149,7 @@ class EventoServiceTest {
         EventoEntity evento = new EventoEntity();
         UsuarioEntity usuario = new UsuarioEntity();
 
-        when(eventoRepository.findById(1L)).thenReturn(Optional.of(evento));
+        when(eventoRepository.findById(EVENTO_ID_PRUEBA)).thenReturn(Optional.of(evento));
         when(usuarioRepository.findByUsuario("usuario")).thenReturn(Optional.of(usuario));
 
         MockMultipartFile imagen = new MockMultipartFile(
@@ -146,7 +169,7 @@ class EventoServiceTest {
         EventoMultimediaRequestDTO request = new EventoMultimediaRequestDTO();
 
         request.setArchivos(List.of(imagen, video));
-        eventoService.doMultimedia(1L, "usuario", request);
+        eventoService.doMultimedia(EVENTO_ID_PRUEBA, "usuario", request);
 
         ArgumentCaptor<EventoMultimediaEntity> captor = ArgumentCaptor.forClass(EventoMultimediaEntity.class);
 
@@ -265,6 +288,60 @@ class EventoServiceTest {
         );
         assertEquals("Usuario no encontrado", exception.getMessage());
         verifyNoInteractions(eventoMultimediaRepository);
+    }
+
+    @Test
+    void doMultimedia_archivoSinExtension_lanzaExcepcion() {
+        EventoEntity evento = new EventoEntity();
+        UsuarioEntity usuario = new UsuarioEntity();
+
+        MockMultipartFile archivo = new MockMultipartFile(
+            "archivos",
+            "archivo",
+            "image/jpeg",
+            "contenido".getBytes()
+        );
+
+        EventoMultimediaRequestDTO request = new EventoMultimediaRequestDTO();
+        request.setArchivos(List.of(archivo));
+
+        when(eventoRepository.findById(1L)).thenReturn(Optional.of(evento));
+        when(usuarioRepository.findByUsuario("usuario")).thenReturn(Optional.of(usuario));
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> eventoService.doMultimedia(1L, "usuario", request)
+        );
+
+        assertEquals("El archivo no tiene una extensión válida.", exception.getMessage());
+        verify(eventoMultimediaRepository, never()).save(any());
+    }
+
+    @Test
+    void doMultimedia_archivoFormatoNoPermitido_lanzaExcepcion() {
+        EventoEntity evento = new EventoEntity();
+        UsuarioEntity usuario = new UsuarioEntity();
+
+        MockMultipartFile archivo = new MockMultipartFile(
+            "archivos",
+            "archivo.exe",
+            "application/octet-stream",
+            "contenido".getBytes()
+        );
+
+        EventoMultimediaRequestDTO request = new EventoMultimediaRequestDTO();
+        request.setArchivos(List.of(archivo));
+
+        when(eventoRepository.findById(1L)).thenReturn(Optional.of(evento));
+        when(usuarioRepository.findByUsuario("usuario")).thenReturn(Optional.of(usuario));
+
+        IllegalArgumentException exception = assertThrows(
+            IllegalArgumentException.class,
+            () -> eventoService.doMultimedia(1L, "usuario", request)
+        );
+
+        assertEquals("Formato de archivo no permitido.", exception.getMessage());
+        verify(eventoMultimediaRepository, never()).save(any());
     }
 
 
